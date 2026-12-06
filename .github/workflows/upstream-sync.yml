@@ -14,6 +14,12 @@ name: Upstream Sync (Reusable)
 #       - path: "vyges-metadata.json"
 # For Vyges-authored IPs, commit metadata to the canonical vyges/<repo>
 # and let this sync mirror it to vyges-ip/<repo>.
+#
+# Upstream's machine-readable IP descriptions (OpenTitan data/<ip>.hjson) are
+# mirrored with an import.data entry (map_to defaults to "data"):
+#   import:
+#     data:
+#       - path: "data"
 
 on:
   workflow_call:
@@ -141,6 +147,28 @@ jobs:
               cp -r "$SRC_BASE/$UP_PATH"/* "$LOCAL_PATH/" 2>/dev/null || true
             fi
           done
+
+          # Process data imports: the upstream's own machine-readable descriptions (OpenTitan's
+          # data/<ip>.hjson: registers, interrupts, alerts, inter-signals), mirrored verbatim so
+          # metadata is derived from them rather than retyped. map_to defaults to "data".
+          if yq eval '.import.data' upstream.yaml | grep -q "path"; then
+            DATA_COUNT=$(yq eval '.import.data | length' upstream.yaml)
+            for ((i=0; i<$DATA_COUNT; i++)); do
+              UP_PATH=$(yq eval ".import.data[$i].path" upstream.yaml)
+              LOCAL_PATH=$(yq eval ".import.data[$i].map_to // \"data\"" upstream.yaml)
+              echo "Syncing data: $UP_PATH -> $LOCAL_PATH"
+              SRC=""
+              for CAND in "$SRC_BASE/$UP_PATH" "/tmp/upstream/$UP_PATH"; do
+                if [[ -e "$CAND" ]]; then SRC="$CAND"; break; fi
+              done
+              if [[ -z "$SRC" ]]; then
+                echo "::warning file=upstream.yaml::data import $UP_PATH not found upstream"
+                continue
+              fi
+              mkdir -p "$LOCAL_PATH"
+              if [[ -d "$SRC" ]]; then cp -r "$SRC"/* "$LOCAL_PATH/"; else cp "$SRC" "$LOCAL_PATH/"; fi
+            done
+          fi
 
           # Process license
           if yq eval '.import.license' upstream.yaml | grep -q "path"; then
