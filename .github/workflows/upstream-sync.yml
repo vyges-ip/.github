@@ -32,6 +32,10 @@ on:
 
 jobs:
   sync:
+    # Only the default branch follows upstream. Other branches are frozen on purpose: a pin branch
+    # (pin-ot-<commit>) holds upstream at one commit, and a push to it that touches upstream.yaml
+    # once synced upstream's latest onto it (2026-12-11). Scheduled runs are on the default branch.
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     permissions:
       contents: write
