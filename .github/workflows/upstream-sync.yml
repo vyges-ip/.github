@@ -216,6 +216,16 @@ jobs:
 
           echo "Synced from upstream"
 
+      # Upstream files are never edited in a mirror: changes are patches/*.patch, applied after
+      # download in name order with git apply -p1 (heddle, soc-generator). An upstream change
+      # under a patch must stop the sync here, not surface later as a build that refuses the
+      # patch. Overlays (vyges-overlays/, vyges_overlays[]) are retired and fail the job: a
+      # whole-file copy goes stale silently. Runs on every run, synced or not, before the commit.
+      - name: Check patches apply and no overlays remain
+        run: |
+          git clone --quiet --depth 1 https://github.com/vyges-ip/.github.git "$RUNNER_TEMP/vyges-ip-ci"
+          bash "$RUNNER_TEMP/vyges-ip-ci/scripts/check-mirror-patches.sh" "$GITHUB_WORKSPACE"
+
       - name: Check metadata state (informational — no AI fallback)
         id: metadata
         run: |
